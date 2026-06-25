@@ -1,0 +1,56 @@
+# Visual-Agent-V5.0 Python依赖
+
+# 核心依赖
+playwright==1.40.0
+pyyaml==6.0.1
+python-dotenv==1.0.0
+pyautogui==0.9.54  # 物理鼠标控制（用于触发D3 brush）
+
+# VLM客户端
+dashscope==1.14.1  # 阿里云通义千问SDK
+requests==2.31.0
+
+# 图像处理
+Pillow==10.1.0
+opencv-python==4.8.1.78
+
+# 向量化和RAG
+sentence-transformers==2.2.2
+numpy==1.24.3
+faiss-cpu==1.7.4  # 可选：用于大规模向量检索
+
+# 数据处理
+pandas==2.1.4
+
+# 日志和监控
+loguru==0.7.2
+
+# 测试
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+pytest-playwright==0.4.3
+
+# 代码质量
+black==23.12.1
+flake8==6.1.0
+mypy==1.7.1
+
+# JSON Schema验证
+jsonschema==4.20.0
+
+# 异步支持
+aiohttp==3.9.1
+
+# 开发工具
+ipython==8.18.1
+ipdb==0.13.13
+
+# 训练依赖（SFT / QLoRA）
+torchvision>=0.20.0
+datasets>=2.20.0
+peft>=0.11.0
+trl>=0.9.0
+bitsandbytes>=0.43.0
+accelerate>=1.0.0
+transformers>=4.57.0

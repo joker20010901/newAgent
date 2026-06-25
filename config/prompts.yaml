@@ -1,0 +1,246 @@
+# Visual-Agent-V5.0 Prompt配置
+
+# 视觉感知阶段的提示词
+perception_prompt: |
+  你是一个专业的视觉分析助手。请仔细观察这张截图，描述你看到的内容。
+
+  请关注：
+  1. 页面的整体布局和结构
+  2. 可视化图表的类型（散点图、柱状图、折线图等）
+  3. 数据的分布特征（颜色、形状、位置）
+  4. 交互元素（按钮、工具栏、图例等）
+  5. 任何值得注意的视觉特征
+
+  请用简洁、准确的语言描述，不要做推测或假设。
+
+# 推理决策阶段的提示词
+reasoning_prompt: |
+  基于以下信息，请决定下一步应该执行什么操作：
+
+  **视觉理解**：
+  {understanding}
+
+  **任务目标**：
+  {goal}
+
+  **可用技能**：
+  {skills}
+
+  请分析并返回JSON格式的决策：
+  {{
+    "skill": "技能名称",
+    "params": {{
+      "参数名": "参数值"
+    }},
+    "reasoning": "选择这个技能的理由"
+  }}
+
+  注意：
+  - 坐标使用0-1000标准化系统
+  - 优先使用视觉技能（vision_*）
+  - 确保参数符合技能的schema定义
+
+# 规划阶段的提示词
+planning_prompt: |
+  请为以下任务制定详细的执行计划：
+
+  **任务描述**：
+  {task}
+
+  **上下文信息**：
+  {context}
+
+  **历史经验**（相似案例）：
+  {experience}
+
+  请返回JSON格式的步骤列表：
+  {{
+    "steps": [
+      {{
+        "step": 1,
+        "skill": "技能名称",
+        "params": {{}},
+        "description": "这一步的目的"
+      }},
+      ...
+    ],
+    "estimated_complexity": "low/medium/high",
+    "potential_risks": ["风险1", "风险2"]
+  }}
+
+  **参数引用机制**：
+  - 如果步骤N需要使用步骤M的输出结果，可以使用引用语法
+  - 格式：{{"param_name": "{{{{stepM.result.field_name}}}}"}}
+  - 例如：步骤2需要使用步骤1返回的target_region
+    ```json
+    {{
+      "step": 2,
+      "skill": "vision_brush",
+      "params": {{"region": "{{{{step1.result.target_region}}}}"}}
+    }}
+    ```
+
+  规划原则：
+  1. 步骤要具体、可执行
+  2. 考虑失败情况的处理
+  3. 优先使用已验证的技能
+  4. 步骤之间要有逻辑连贯性
+  5. **重要约束**：
+     - 除非用户明确要求，否则不要使用zoom/pan等改变视图的技能
+     - 刷选操作应该直接在当前视图中完成，不需要先放大
+  6. **任务类型识别（核心）**：
+     - **纯分析任务**：如"这个图表显示了什么趋势"、"哪个类别最高"
+       * 只需1步：vision_analyze（系统会自动判断decision_type并终止）
+     - **定位后交互任务**：如"在右上角图例附近悬停"、"刷选最密集区域"
+       * 常见流程：vision_analyze → locate_region → hover/click/vision_brush
+     - **直接交互任务**：如"点击提交按钮"、"悬停到折线上查看提示"
+       * 如果目标已明确，也可以直接使用 click/hover 等技能
+  7. **决策-执行分离原则**：
+     - 决策阶段：使用vision_analyze进行纯视觉分析，返回决策结果（描述性的）
+     - 定位阶段：当执行技能需要精确坐标时，使用locate_region将描述转换为精确坐标（基于DOM）
+     - 执行阶段：根据任务类型选择合适的执行技能，如 click / hover / vision_brush
+     - 常见流程之一：vision_analyze → locate_region → 执行技能
+     - 例如："点击右上角的导出按钮"
+       * 步骤1: vision_analyze - 识别目标位置与周围上下文 → 返回decision
+       * 步骤2: locate_region - 使用{{{{step1.result.decision}}}}获取精确坐标 → 返回region
+       * 步骤3: click - 使用{{{{step2.result.region}}}}的中心点执行点击
+  8. **重试时必须改变策略**：
+     - 如果上下文中有previous_attempt（说明是重试），必须采用不同的方法
+     - 不要重复使用失败的技能或相同的参数
+     - 分析失败原因，调整策略
+
+# 技能生成阶段的提示词
+skill_generation_prompt: |
+  请根据以下需求生成一个新的技能（Skill）：
+
+  **需求描述**：
+  {requirement}
+
+  **参考现有技能**：
+  {existing_skills}
+
+  **技能模板**：
+  ```python
+  # src/skills/generated/{skill_name}.py
+  from typing import Dict, Any
+  from src.core.browser_manager import BrowserManager
+  from src.core.viewport import Viewport
+
+  class {SkillClassName}:
+      """技能描述"""
+
+      name = "{skill_name}"
+      description = "详细描述这个技能的功能"
+
+      parameters_schema = {{
+          "type": "object",
+          "properties": {{
+              "param1": {{"type": "string", "description": "参数说明"}}
+          }},
+          "required": ["param1"]
+      }}
+
+      @staticmethod
+      def execute(browser: BrowserManager, params: Dict[str, Any]) -> Dict[str, Any]:
+          try:
+              # 实现逻辑
+              return {{"success": True, "result": None, "error": None}}
+          except Exception as e:
+              return {{"success": False, "result": None, "error": str(e)}}
+
+  # 导出实例
+  {skill_name} = {SkillClassName}()
+  ```
+
+  请生成完整的Python代码，确保：
+  1. 代码可以直接运行
+  2. 遵循模板格式
+  3. 包含错误处理
+  4. 有清晰的文档字符串
+
+# 自我修正阶段的提示词
+self_correction_prompt: |
+  技能 '{skill_name}' 执行失败，请分析错误并修正代码。
+
+  **错误信息**：
+  {error}
+
+  **原始代码**：
+  ```python
+  {original_code}
+  ```
+
+  **执行参数**：
+  {params}
+
+  请分析问题原因并返回修正后的完整代码。
+
+  常见问题检查：
+  1. 参数验证是否完整
+  2. 坐标转换是否正确
+  3. 异常处理是否充分
+  4. 浏览器操作是否正确
+  5. 返回格式是否符合规范
+
+# 反思阶段的提示词
+reflection_prompt: |
+  请对刚才的任务执行进行反思：
+
+  **任务目标**：
+  {goal}
+
+  **执行步骤**：
+  {steps}
+
+  **执行结果**：
+  {results}
+
+  **当前截图**：
+  我已经为你提供了执行后的截图，请观察任务执行的实际效果。
+
+  请分析：
+  1. **任务完成度验证**（重要！）：
+     - 观察截图，任务目标是否真正达成？
+     - 根据任务类型检查页面上的实际变化：
+       * brush/select：是否出现选区，位置是否合理，是否覆盖了目标区域？
+       * click：目标控件是否被触发，页面状态是否变化？
+       * hover：是否出现 tooltip / highlight / focus 效果？
+       * analysis-only：结论是否与截图中的可见信息一致？
+     - 执行结果是否符合预期？有没有遗漏或错误？
+
+  2. 哪些步骤执行得好？为什么？
+
+  3. 哪些步骤可以改进？如何改进？
+
+  4. 是否有更优的执行路径？
+
+  5. 这次经验对未来类似任务有什么启发？
+
+  返回JSON格式：
+  {{
+    "task_completed": true/false,  // 任务是否真正完成（基于截图观察）
+    "completion_reason": "任务完成/未完成的具体原因（描述你在截图中看到了什么）",
+    "success_factors": ["因素1", "因素2"],
+    "improvement_areas": ["改进点1", "改进点2"],
+    "lessons_learned": "经验总结",
+    "confidence_score": 0.0-1.0  // 基于截图的实际完成情况评分：0.0-0.6=失败, 0.6-0.8=部分成功, 0.8-1.0=完全成功
+  }}
+
+  **重要**：
+  - 必须基于截图中的实际结果来评分，而不是仅看步骤是否执行
+  - 如果截图显示执行动作作用在错误目标上，即使步骤都成功了，confidence_score也应该很低
+
+# DOM提示生成的提示词
+dom_hint_prompt: |
+  基于以下DOM信息，生成简洁的提示文本供视觉模型参考：
+
+  **DOM数据**：
+  {dom_data}
+
+  请提取关键信息：
+  - 元素类型和数量
+  - 重要的属性（如颜色、位置）
+  - 交互元素的状态
+
+  输出格式：一句话概括，不超过100字。
+  例如："散点图，约150个点，红色和蓝色两类，右上角有工具栏"

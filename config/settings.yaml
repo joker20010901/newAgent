@@ -1,0 +1,63 @@
+# Visual-Agent-V5.0 配置文件
+
+# VLM模型配置
+vlm:
+  provider: "openai-compatible"  # openai-compatible/vllm for local server, qwen for DashScope
+  model: "Qwen3-VL-32B-Instruct"
+  model_env: "OPENAI_MODEL"
+  api_key_env: "OPENAI_API_KEY"
+  base_url_env: "OPENAI_BASE_URL"
+  max_tokens: 256
+  temperature: 0
+  timeout: 60  # 秒
+
+# 浏览器配置
+browser:
+  type: "chromium"  # chromium, firefox, webkit
+  headless: false  # 是否无头模式
+  viewport:
+    width: 1920
+    height: 1080
+  slow_mo: 100  # 操作延迟（毫秒），用于调试
+  timeout: 30000  # 页面加载超时（毫秒）
+
+# 坐标系统配置
+coordinate:
+  norm_max: 1000  # 标准化坐标最大值
+  precision: 2  # 坐标精度（小数位数）
+  # SVG坐标到物理屏幕坐标的映射（根据屏幕分辨率和缩放比例调整）
+  svg_to_physical:
+    scale_x: 1.50
+    scale_y: 1.50
+    offset_x: 0
+    offset_y: 130  # 浏览器顶部工具栏的高度偏移
+
+# 技能系统配置
+skills:
+  core_path: "src/skills/core"
+  generated_path: "src/skills/generated"
+  auto_reload: true  # 是否自动热加载
+  max_retries: 3  # 技能执行失败重试次数
+
+# 记忆系统配置
+memory:
+  storage_path: "storage/experience.json"
+  max_entries: 1000  # 最大记忆条目数
+  embedding_model: "all-MiniLM-L6-v2"  # 用于RAG的embedding模型
+  similarity_threshold: 0.7  # 相似度阈值
+
+# 日志配置
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  file: "logs/app.log"
+  max_size: 10485760  # 10MB
+  backup_count: 5
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  screenshot_on_error: true  # 错误时自动截图
+
+# Agent配置
+agent:
+  max_steps: 20  # 单个任务最大步骤数
+  reflection_enabled: true  # 是否启用反思机制
+  self_correction_enabled: true  # 是否启用自我修正
+  planning_mode: "sequential"  # sequential, parallel, adaptive
